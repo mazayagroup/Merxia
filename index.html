@@ -1561,11 +1561,17 @@ function tglSingkat() {
     if (site.mode === 'iframe') bukaPortal(site); else bukaPopupApp(site);
   }
 
+function warnaExt(nama) {
+  var h = 0, s = String(nama);
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 360;
+  return 'linear-gradient(135deg,hsl(' + h + ' 85% 55%),hsl(' + ((h + 50) % 360) + ' 85% 45%))';
+}
+
 function renderTautanEksternal() {
   var wrap = $('extLinks');
   if (!wrap) return;
   wrap.innerHTML = TAUTAN_EKSTERNAL.map(function (s) {
-    return '<button type="button" class="ext-ico" data-ext="' + esc(s.id) + '" style="background:' + warna(s.nama) + '" title="' + esc(s.nama) + ' (buka di luar aplikasi)" aria-label="Buka ' + esc(s.nama) + ', situs eksternal">' +
+    return '<button type="button" class="ext-ico" data-ext="' + esc(s.id) + '" style="background:' + warnaExt(s.nama) + '" title="' + esc(s.nama) + ' (buka di luar aplikasi)" aria-label="Buka ' + esc(s.nama) + ', situs eksternal">' +
       esc(s.nama.charAt(0).toUpperCase()) +
       '<span class="badge-ext" aria-hidden="true"><svg width="9" height="9" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M7 17 17 7M9 7h8v8"/></svg></span>' +
     '</button>';
