@@ -172,6 +172,18 @@
   @media (prefers-reduced-motion: reduce) {
     .aurora i, .card-late, .sheet, .skel, .live { animation: none !important; }
   }
+
+  .ext-chip { height: 40px; padding: 0 14px; border-radius: 12px; font-size: 12px; font-weight: 600; color: #cbd5e1; white-space: nowrap;
+  border: 1px solid rgba(255,255,255,.14); background: rgba(255,255,255,.05); display: inline-flex; align-items: center; gap: 6px;
+  font-family: inherit; cursor: pointer; }
+.ext-mode { opacity: .55; font-size: 10px; letter-spacing: .08em; }
+.portal-overlay { position: fixed; inset: 0; z-index: 70; background: #05060f; display: flex; flex-direction: column; }
+.portal-overlay.hidden { display: none; }
+.portal-bar { display: flex; align-items: center; gap: 10px; padding: 10px 14px; padding-top: calc(10px + env(safe-area-inset-top, 0px));
+  background: rgba(10,12,28,.95); border-bottom: 1px solid rgba(255,255,255,.1); color: #e2e8f0; }
+.portal-tutup { margin-left: auto; width: 32px; height: 32px; border-radius: 999px; background: rgba(255,255,255,.08);
+  border: 0; color: #cbd5e1; font-size: 18px; font-family: inherit; }
+.portal-frame { flex: 1; border: 0; width: 100%; background: #fff; }
 </style>
 </head>
 
@@ -1446,13 +1458,13 @@
     {
       id: 'nusuk-masar',
       nama: 'Nusuk Masar',
-      url: 'https://masar.nusuk.sa',
+      url: 'https://masar.nusuk.sa/pub/login',
       mode: 'popup'
     },
     {
       id: 'traviue',
       nama: 'Traviue',
-      url: 'https://traviue.net',
+      url: 'https://traviue.net/agent/login',
       mode: 'popup' // ganti ke 'iframe' hanya setelah dites (lihat catatan di bawah)
     }
   ];
