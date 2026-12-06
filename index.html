@@ -215,6 +215,8 @@
       </button>
     </div>
 
+    <div id="extLinks" class="mt-2 flex gap-2 overflow-x-auto"></div>
+
     <nav id="tabs" class="mt-3 grid gap-1 p-1 rounded-xl md:hidden glass" style="grid-template-columns:repeat(3,1fr)" aria-label="Status tugas">
       <button type="button" class="tab" data-tab="To-Do">To-Do <span id="c0" class="mono ml-0.5 opacity-70">0</span></button>
       <button type="button" class="tab" data-tab="Proses">Proses <span id="c1" class="mono ml-0.5 opacity-70">0</span></button>
@@ -1419,6 +1421,141 @@
   renderStatus();
   renderBoard();
   muat(true);
+})();
+</script>
+  <!-- Portal iframe untuk situs yang mengizinkan framing -->
+<div id="portalOverlay" class="portal-overlay hidden">
+  <div class="portal-bar">
+    <span id="portalJudul" class="font-semibold text-sm"></span>
+    <span id="portalStatus" class="mono text-xs"></span>
+    <button type="button" id="btnTutupPortal" aria-label="Tutup" class="portal-tutup">×</button>
+  </div>
+  <iframe id="portalFrame" class="portal-frame" title="Portal eksternal"
+    sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox"
+    referrerpolicy="no-referrer"></iframe>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // Daftar tautan eksternal. mode: 'popup' = jendela app terpisah (sesi/cookie ikut browser utama,
+  // aman untuk portal login/data sensitif). mode: 'iframe' = tampil langsung di dalam aplikasi
+  // (HANYA untuk situs yang sudah dites dan memang mengizinkan framing).
+  var TAUTAN_EKSTERNAL = [
+    {
+      id: 'nusuk-masar',
+      nama: 'Nusuk Masar',
+      url: 'https://masar.nusuk.sa',
+      mode: 'popup'
+    },
+    {
+      id: 'traviue',
+      nama: 'Traviue',
+      url: 'https://traviue.net',
+      mode: 'popup' // ganti ke 'iframe' hanya setelah dites (lihat catatan di bawah)
+    }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
+    });
+  }
+
+  function bukaPopupApp(site) {
+    var w = 480, h = 780;
+    var left = Math.max(0, Math.round((screen.width - w) / 2 + (window.screenX || window.screenLeft || 0)));
+    var top = Math.max(0, Math.round((screen.height - h) / 2 + (window.screenY || window.screenTop || 0)));
+    var fitur = 'width=' + w + ',height=' + h + ',left=' + left + ',top=' + top +
+      ',menubar=no,toolbar=no,location=no,status=no,resizable=yes,scrollbars=yes';
+    var win = null;
+    try { win = window.open(site.url, 'pk_ext_' + site.id, fitur); } catch (e) { win = null; }
+    if (!win) {
+      try { window.open(site.url, '_blank', 'noopener'); } catch (e) {}
+      toastExt('Popup diblokir browser. Izinkan popup untuk situs ini di pengaturan browser.');
+    } else {
+      try { win.focus(); } catch (e) {}
+    }
+  }
+
+  var portalTimer = null;
+  function bukaPortal(site) {
+    var frame = $('portalFrame');
+    $('portalJudul').textContent = site.nama;
+    var status = $('portalStatus');
+    status.textContent = 'Memuat…';
+    status.style.color = '#94a3b8';
+
+    $('portalOverlay').classList.remove('hidden');
+    document.body.classList.add('overflow-hidden');
+    frame.src = site.url;
+
+    clearTimeout(portalTimer);
+    var selesai = false;
+    frame.onload = function () {
+      if (frame.src === 'about:blank') return;
+      selesai = true;
+      status.textContent = 'Terhubung';
+      status.style.color = '#34d399';
+    };
+    // Jaring pengaman, bukan deteksi pasti: kalau dalam 4 detik tidak ada
+    // konfirmasi termuat, anggap situs memblokir framing lalu pindah ke popup.
+    portalTimer = setTimeout(function () {
+      if (!selesai) {
+        tutupPortal();
+        toastExt(site.nama + ' tidak bisa ditampilkan di dalam aplikasi. Dibuka sebagai jendela terpisah.');
+        bukaPopupApp(site);
+      }
+    }, 4000);
+  }
+
+  function tutupPortal() {
+    clearTimeout(portalTimer);
+    $('portalFrame').src = 'about:blank';
+    $('portalOverlay').classList.add('hidden');
+    if (!document.querySelector('.modal:not(.hidden)')) document.body.classList.remove('overflow-hidden');
+  }
+
+  function toastExt(msg) {
+    if (typeof window.pkToast === 'function') { window.pkToast(msg); return; }
+    var t = $('toast');
+    if (!t) { alert(msg); return; }
+    t.textContent = msg;
+    t.classList.remove('hidden');
+    t.classList.add('flex');
+    setTimeout(function () { t.classList.add('hidden'); t.classList.remove('flex'); }, 4000);
+  }
+
+  function bukaTautan(site) {
+    if (site.mode === 'iframe') bukaPortal(site); else bukaPopupApp(site);
+  }
+
+  function renderTautanEksternal() {
+    var wrap = $('extLinks');
+    if (!wrap) return;
+    wrap.innerHTML = TAUTAN_EKSTERNAL.map(function (s) {
+      return '<button type="button" class="ext-chip" data-ext="' + esc(s.id) + '">' + esc(s.nama) +
+        '<span class="mono ext-mode">' + (s.mode === 'iframe' ? 'PORTAL' : 'APP') + '</span></button>';
+    }).join('');
+  }
+
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ext]');
+    if (b) {
+      var site = TAUTAN_EKSTERNAL.filter(function (s) { return s.id === b.dataset.ext; })[0];
+      if (site) bukaTautan(site);
+      return;
+    }
+    if (e.target.closest('#btnTutupPortal')) tutupPortal();
+  });
+
+  document.addEventListener('keydown', function (e) {
+    if (e.key === 'Escape' && !$('portalOverlay').classList.contains('hidden')) tutupPortal();
+  });
+
+  renderTautanEksternal();
 })();
 </script>
 </body>
