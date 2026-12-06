@@ -181,7 +181,12 @@
   @media (prefers-reduced-motion: reduce) {
     .aurora i, .card-late, .sheet, .skel, .live { animation: none !important; }
   }
-
+.kv-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: rgba(0,0,0,.28); border: 1px solid rgba(255,255,255,.1); }
+.kv-label { width: 64px; flex: none; font-size: 11px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #94a3b8; }
+.kv-val { flex: 1; min-width: 0; font-size: 13px; color: #e2e8f0; overflow-wrap: anywhere; }
+.kv-salin { flex: none; height: 32px; padding: 0 12px; border-radius: 9px; font-size: 12px; font-weight: 700; font-family: inherit;
+  background: rgba(34,211,238,.14); color: #67e8f9; border: 1px solid rgba(34,211,238,.4); cursor: pointer; }
+.kv-salin:active { transform: scale(.95); }
 .ext-ico { position: relative; width: 44px; height: 44px; border-radius: 14px; flex: none; cursor: pointer; font-family: inherit;
   border: 1px solid rgba(255,255,255,.18); color: #fff; font-weight: 700; font-size: 16px;
   display: flex; align-items: center; justify-content: center; transition: transform .12s; box-shadow: 0 4px 16px rgba(0,0,0,.35); }
@@ -1444,13 +1449,17 @@ function tglSingkat() {
   S.pic = bacaLokal('pk_filter');
   S.nama = bacaLokal('pk_nama');
   S.tampilBatal = bacaLokal('pk_batal') === '1';
-  F.dev = idPerangkat();
+    F.dev = idPerangkat();
   F.infoJanji = bacaInfo();
   segarkanIp(true);
   tampilNama();
   renderStatus();
   renderBoard();
   muat(true);
+
+  window.pkToast = toast;
+  window.pkButuhNama = butuhNama;
+  window.pkForensik = forensik;
 })();
 </script>
   <!-- Portal iframe untuk situs yang mengizinkan framing -->
@@ -1463,6 +1472,19 @@ function tglSingkat() {
   <iframe id="portalFrame" class="portal-frame" title="Portal eksternal"
     sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-popups-to-escape-sandbox"
     referrerpolicy="no-referrer"></iframe>
+</div>
+  <div id="mKred" class="modal fixed inset-0 z-[54] hidden" role="dialog" aria-modal="true" aria-label="Kredensial situs">
+  <div class="bd absolute inset-0" data-tutup></div>
+  <div class="sheet absolute bottom-0 inset-x-0 md:inset-auto md:top-1/2 md:left-1/2 md:-translate-x-1/2 md:-translate-y-1/2 md:w-[26rem] rounded-t-3xl md:rounded-3xl p-5" style="padding-bottom:calc(1.25rem + env(safe-area-inset-bottom, 0px))">
+    <div class="flex items-center justify-between mb-1">
+      <h2 id="kr_judul" class="text-lg font-bold"></h2>
+      <button type="button" data-tutup aria-label="Tutup" class="h-10 w-10 rounded-full glass text-slate-300 text-xl leading-none" style="font-family:inherit">×</button>
+    </div>
+    <p class="mono text-[11px] text-slate-500">Akses kredensial tercatat di riwayat keamanan.</p>
+    <div id="kr_isi" class="mt-4 space-y-2"></div>
+    <p id="kr_err" class="text-sm font-medium mt-3" style="min-height:1.25rem;color:#fb7185" role="alert"></p>
+    <button id="kr_buka" type="button" class="btn btn-main w-full mt-3">Buka Situs →</button>
+  </div>
 </div>
 
 <script>
@@ -1583,7 +1605,7 @@ function renderTautanEksternal() {
     var b = e.target.closest('[data-ext]');
     if (b) {
       var site = TAUTAN_EKSTERNAL.filter(function (s) { return s.id === b.dataset.ext; })[0];
-      if (site) bukaTautan(site);
+      if (site) bukaKredModal(site);
       return;
     }
     if (e.target.closest('#btnTutupPortal')) tutupPortal();
@@ -1591,6 +1613,93 @@ function renderTautanEksternal() {
 
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !$('portalOverlay').classList.contains('hidden')) tutupPortal();
+  });
+
+    var kredData = null;
+
+  function salinClipboard(teks) {
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      return navigator.clipboard.writeText(teks);
+    }
+    return new Promise(function (ok, gagal) {
+      try {
+        var ta = document.createElement('textarea');
+        ta.value = teks;
+        ta.style.position = 'fixed';
+        ta.style.left = '-9999px';
+        document.body.appendChild(ta);
+        ta.focus(); ta.select();
+        var berhasil = document.execCommand('copy');
+        document.body.removeChild(ta);
+        berhasil ? ok() : gagal(new Error('copy gagal'));
+      } catch (e) { gagal(e); }
+    });
+  }
+
+  function salinDanKabari(teks, pesanSukses) {
+    salinClipboard(teks).then(function () { toastExt(pesanSukses); }).catch(function () {
+      toastExt('Gagal menyalin otomatis. Salin manual: ' + teks);
+    });
+  }
+
+  function kvRow(label, nilai, kunci) {
+    var tampil = kunci === 'pass' ? '•'.repeat(Math.min(14, String(nilai).length)) : nilai;
+    return '<div class="kv-row"><div class="kv-label">' + esc(label) + '</div>' +
+      '<div class="kv-val mono">' + esc(tampil) + '</div>' +
+      '<button type="button" class="kv-salin" data-salin="' + kunci + '">Salin</button></div>';
+  }
+
+  function renderKred(d) {
+    kredData = d;
+    $('kr_isi').innerHTML = kvRow('Email', d.email, 'email') + kvRow('Password', d.password, 'pass');
+  }
+
+  function wajibNamaExt(fn) {
+    if (typeof window.pkButuhNama === 'function') { window.pkButuhNama(fn); return; }
+    var n = '';
+    try { n = localStorage.getItem('pk_nama') || ''; } catch (e) {}
+    if (n) { fn(n); return; }
+    toastExt('Isi nama Anda dulu (pojok kiri atas) sebelum membuka kredensial.');
+  }
+
+  function ambilKredensial(site, nama, ok, gagal) {
+    var janji = (typeof window.pkForensik === 'function') ? window.pkForensik() : Promise.resolve({ ip: 'IP-Hidden', dev: 'DEV-Unknown', info: 'Info-Unknown' });
+    janji.then(function (f) {
+      google.script.run
+        .withSuccessHandler(function (d) { if (ok) ok(d); })
+        .withFailureHandler(function (e) { if (gagal) gagal(e); })
+        .apiKredensial(site.id, nama, f);
+    });
+  }
+
+  function bukaKredModal(site) {
+    wajibNamaExt(function (nama) {
+      kredData = null;
+      $('kr_judul').textContent = site.nama;
+      $('kr_isi').innerHTML = '<p class="text-sm text-slate-400">Memuat…</p>';
+      $('kr_err').textContent = '';
+      $('kr_buka').onclick = function () {
+        $('mKred').classList.add('hidden');
+        if (!document.querySelector('.modal:not(.hidden)')) document.body.classList.remove('overflow-hidden');
+        bukaTautan(site);
+      };
+      $('mKred').classList.remove('hidden');
+      document.body.classList.add('overflow-hidden');
+      ambilKredensial(site, nama, function (d) {
+        renderKred(d);
+      }, function (e) {
+        $('kr_isi').innerHTML = '';
+        $('kr_err').textContent = (e && e.message) ? e.message : 'Gagal mengambil kredensial.';
+      });
+    });
+  }
+
+  document.addEventListener('click', function (e) {
+    var s = e.target.closest('[data-salin]');
+    if (s && kredData) {
+      if (s.dataset.salin === 'email') salinDanKabari(kredData.email, 'Email disalin ke clipboard');
+      else salinDanKabari(kredData.password, 'Password disalin ke clipboard');
+    }
   });
 
   renderTautanEksternal();
