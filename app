@@ -1,0 +1,1 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="robots" content="noindex"><meta http-equiv="refresh" content="0; url=index.html"><title>PantauKerja</title></head><body><p>Membuka <a href="index.html">PantauKerja</a>...</p></body></html>
