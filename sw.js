@@ -1,67 +1,45 @@
-const VERSI = 'pantaukerja-v3';
+// PantauKerja service worker.
+// Aturan keselamatan:
+//  1. Hanya menyimpan CANGKANG aplikasi (halaman, config, ikon). Tidak ada data kerja.
+//  2. Tidak pernah menyentuh permintaan ke server lain (Apps Script, Google Sign-In) atau selain GET.
+//  3. Versi baru tidak dipakai sebelum pengguna menekan "Muat ulang".
+const VERSI = 'pantaukerja-r5-2';
 const CANGKANG = ['./', 'index.html', 'config.js', 'manifest.json', 'icon-192.png', 'icon-512.png'];
 
 self.addEventListener('install', function (event) {
   event.waitUntil(
-    caches.open(VERSI).then(function (cache) {
-      return Promise.all(CANGKANG.map(function (url) {
-        return cache.add(url).catch(function () { /* lewati jika gagal */ });
-      }));
-    }).then(function () { return self.skipWaiting(); })
+    caches.open(VERSI).then(function (c) {
+      return Promise.all(CANGKANG.map(function (u) { return c.add(new Request(u, { cache: 'reload' })).catch(function () {}); }));
+    })
   );
 });
 
 self.addEventListener('activate', function (event) {
   event.waitUntil(
     caches.keys()
-      .then(function (keys) {
-        return Promise.all(keys.filter(function (k) { return k !== VERSI; }).map(function (k) { return caches.delete(k); }));
-      })
+      .then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== VERSI; }).map(function (k) { return caches.delete(k); })); })
       .then(function () { return self.clients.claim(); })
   );
 });
 
+self.addEventListener('message', function (event) {
+  if (event.data && event.data.t === 'LEWATI') self.skipWaiting();
+});
+
 self.addEventListener('fetch', function (event) {
-  const req = event.request;
-
-  // Panggilan data ke Apps Script (POST) tidak pernah disentuh
+  var req = event.request;
   if (req.method !== 'GET') return;
-
-  const url = new URL(req.url);
-
-  // Halaman sendiri: ambil terbaru dulu, cadangan dari cache
-  if (url.origin === self.location.origin) {
-    event.respondWith(
-      fetch(req)
-        .then(function (res) {
-          if (res && res.ok) {
-            const salinan = res.clone();
-            caches.open(VERSI).then(function (c) { c.put(req, salinan); });
-          }
-          return res;
-        })
-        .catch(function () {
-          return caches.match(req).then(function (hit) {
-            return hit || caches.match('index.html') || caches.match('./');
-          });
-        })
-    );
-    return;
-  }
-
-  // Tailwind, font, dan layanan IP: pakai cache lebih dulu, perbarui di belakang
-  if (url.hostname.indexOf('ipify.org') > -1) return;
-
+  var url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (url.pathname.slice(-3) === '.gs') return;
   event.respondWith(
-    caches.match(req).then(function (hit) {
-      const dariJaringan = fetch(req).then(function (res) {
-        if (res && (res.ok || res.type === 'opaque')) {
-          const salinan = res.clone();
-          caches.open(VERSI).then(function (c) { c.put(req, salinan); });
-        }
-        return res;
-      }).catch(function () { return hit; });
-      return hit || dariJaringan;
+    fetch(req).then(function (res) {
+      if (res && res.ok && res.type === 'basic') { var salinan = res.clone(); caches.open(VERSI).then(function (c) { c.put(req, salinan); }); }
+      return res;
+    }).catch(function () {
+      return caches.match(req, { ignoreSearch: true }).then(function (hit) {
+        return hit || (req.mode === 'navigate' ? caches.match('index.html') : undefined) || Response.error();
+      });
     })
   );
 });
